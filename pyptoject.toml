@@ -1,0 +1,45 @@
+$schema = { https://raw.githubusercontent.com/SchemaStore/schemastore/master/src/schemas/json/pyproject.json }
+
+[project]
+name = "shelfie"
+version = "0.1.0"
+description = "Build collections of games, music, movies, and books."
+readme = "README.md"
+requires-python = ">=3.14"
+license = { text = "GPL-3.0" }
+authors = [
+    { name = "Zachariah Jackson", email = "apps@me.minecraftchest2.us" },
+]
+dependencies = [
+    "flet>=1.1.4",
+    "httpx", # API calls (Open Library, TMDB, MusicBrainz, IGDB/RAWG). Swap for requests if you prefer
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+    "ruff",
+    "flet-cli",
+    "flet-desktop",
+    "flet-web"
+]
+
+[project.urls]
+Repository = "https://github.com/dragonruler1000/Shelfie-app"
+
+# --- Flet build settings (used by `flet build apk` / `flet build ipa`) ---
+[tool.flet]
+org = "us.minecraftchest2"
+product = "Shelfie"
+company = "Zachariah Jackson"
+copyright = "Copyright (C) 2026 Zachariah Jackson"
+
+[tool.flet.app]
+path = "src"
+
+[tool.ruff]
+line-length = 100
+target-version = "py314"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
