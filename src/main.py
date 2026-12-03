@@ -1,5 +1,8 @@
 import flet as ft
 
+from storage import initialize_database
+
+
 def main(page: ft.Page):
     counter = ft.Text("0", size=50, data=0)
 
@@ -20,4 +23,6 @@ def main(page: ft.Page):
         )
     )
 
-ft.run(main)
+initialize_database()
+if __name__ == "__main__":
+    ft.run(main)
