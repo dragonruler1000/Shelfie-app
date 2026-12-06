@@ -231,7 +231,26 @@ def search_by_isbn(isbn: str):
     ol = httpx.get(url, headers=headers)
     ol.raise_for_status()
     return ol.json()
-    # print(json.dumps({"6": 7, "4": 5}, sort_keys=True, indent=4))
+
+
+def search_by_book_title(title: str):
+    """Search Open Library for a book by title
+
+    Args:
+        title: The title of the book to look up.
+
+    Returns:
+    The full JSON responce from the Open Library search API
+
+    Raises:
+        httpx.HTTPStatusError: If the API returns an error status
+    """
+    ctitle = title.replace(" ", "%20")
+    url = f"https://openlibrary.org/search.json?limit=100&title={ctitle}"
+    headers = {"accept": "*/*"}
+    ol = httpx.get(url, headers=headers)
+    ol.raise_for_status
+    return ol.json
 
 
 # isbn = input("What ISBN do you want to lookup: ")
