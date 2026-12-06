@@ -139,7 +139,81 @@ def add_book(
             return cursor.lastrowid
 
 
-def search_by_isbn(isbn: str) -> dict:
+def get_items(
+    item_type: str | None = None,
+    item_id: int | None = None,
+    limit: int | None = None,
+    *,
+    database_path: str | Path = DATABASE_PATH,
+) -> list[dict[str, object]]:
+    """Look up items by type or ID, or list items up to a limit.
+
+    Filters can be combined. With no filters, all items are returned in
+    ascending ID order. ``details`` is decoded from its JSON text into a
+    Python value.
+
+    Examples:
+        books = get_items(item_type="book")
+        one_item = get_items(item_id=1)
+        first_ten = get_items(limit=10)
+        first_ten_books = get_items(item_type="book", limit=10)
+
+    Args:
+        item_type: Optional media type: ``book``, ``movie``, ``music``, or
+            ``game``.
+        item_id: Optional ID of a specific item.
+        limit: Optional maximum number of items to return. Must be
+            non-negative.
+        database_path: SQLite database file to search.
+
+    Returns:
+        Matching item rows as dictionaries. Each dictionary contains the
+        columns from ``item``, with ``details`` decoded from JSON. An ID that
+        does not exist returns an empty list.
+
+    Raises:
+        ValueError: If ``item_type`` is not supported or ``limit`` is
+            negative.
+        sqlite3.Error: If the database query fails.
+        json.JSONDecodeError: If an item's ``details`` column is not valid
+            JSON.
+    """
+    supported_types = {"book", "movie", "music", "game"}
+    if item_type is not None and item_type not in supported_types:
+        raise ValueError(f"Unsupported item type: {item_type}")
+    if limit is not None and limit < 0:
+        raise ValueError("limit must be non-negative")
+
+    conditions: list[str] = []
+    parameters: list[str | int] = []
+    if item_type is not None:
+        conditions.append("media_type = ?")
+        parameters.append(item_type)
+    if item_id is not None:
+        conditions.append("id = ?")
+        parameters.append(item_id)
+
+    query = "SELECT * FROM item"
+    if conditions:
+        query += " WHERE " + " AND ".join(conditions)
+    query += " ORDER BY id ASC"
+    if limit is not None:
+        query += " LIMIT ?"
+        parameters.append(limit)
+
+    with closing(connect_database(database_path)) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(query, parameters).fetchall()
+
+    items: list[dict[str, object]] = []
+    for row in rows:
+        item = {column: row[column] for column in row.keys()}
+        item["details"] = json.loads(item["details"])
+        items.append(item)
+    return items
+
+
+def search_by_isbn(isbn: str):
     """Search Open Library for a book by ISBN
 
     Args:
@@ -156,7 +230,7 @@ def search_by_isbn(isbn: str) -> dict:
     headers = {"accept": "*/*"}
     ol = httpx.get(url, headers=headers)
     ol.raise_for_status()
-    print(ol.json())
+    return ol.json()
     # print(json.dumps({"6": 7, "4": 5}, sort_keys=True, indent=4))
 
 
