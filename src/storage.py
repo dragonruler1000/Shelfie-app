@@ -1,17 +1,19 @@
 # This is where all the code that can be seperated from the main ui code is so any refactoring of the main code wont casue me to need to redo the ui code
 from contextlib import closing
+import os
 from pathlib import Path
 import sqlite3
 import httpx
 import json
 import musicbrainzngs
 
-with open(".apikeys.txt", "r") as f:
-    apikeys = [line.strip() for line in f]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
+DATA_DIR = Path(os.getenv("FLET_APP_STORAGE_DATA") or PROJECT_ROOT)
+DATA_DIR.mkdir(parents=True, exist_ok=True)
+
 DATABASE_PATH = PROJECT_ROOT / "shelfie.db"
-SCHEMA_PATH = PROJECT_ROOT / "schema.sql"
+SCHEMA_PATH = Path(__file__).with_name("schema.sql")
 
 
 def connect_database(database_path: str | Path = DATABASE_PATH) -> sqlite3.Connection:
@@ -527,10 +529,10 @@ def search_movie(title: str):
     Raises:
         httpx.HTTPStatusError: If the API returns an error status
     """
-    apikey = apikeys[1]
-    omdb = httpx.get("https://www.omdbapi.com/", params={"apikey": apikey, "t": title})
-    omdb.raise_for_status()
-    return omdb.json()
+    # apikey = 
+    # omdb = httpx.get("https://www.omdbapi.com/", params={"apikey": apikey, "t": title})
+    # omdb.raise_for_status()
+    # return omdb.json()
 
 
 def search_music(title: str):

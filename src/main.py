@@ -214,7 +214,8 @@ def main(page: ft.Page):
                 else:
                     run_safely(search_by_book_title, out, q)
             elif type_dd.value == "Movie":
-                run_safely(search_movie, out, q)
+                out.controls = [ft.Text("Movie lookup is disabled until i find a good way to store apikeys")]
+                # run_safely(search_movie, out, q)
             else:
                 out.controls = [ft.Text("Music lookup is still a work in progress.")]
                 page.update()
