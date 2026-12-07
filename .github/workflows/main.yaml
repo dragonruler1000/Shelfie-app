@@ -49,17 +49,17 @@ jobs:
           distribution: temurin
           java-version: "17" # TODO: confirm the JDK version the Flet docs currently require
 
+      - name: Install Dependences
+        run: |
+          python -m pip install --upgrade pip
+          pip install . # Installs the dependences from pyproject.toml
+
       - name: Install Linux build dependencies
         if: matrix.target == 'linux'
         run: |
           sudo apt update
           # TODO: check the Flet docs for the current Linux build dependency list
           sudo apt install -y $(flet --version --json | jq -r '.linux_dependencies | join(" ")')
-
-      - name: Install Flet
-        run: |
-          python -m pip install --upgrade pip
-          pip install flet # TODO: pin the same version as in pyproject.toml; add flet-cli here if your version needs it separately
 
       - name: Build app
         run: ${{ matrix.build_cmd }}
