@@ -22,16 +22,16 @@ jobs:
         include:
           - target: windows
             os: windows-latest
-            build_cmd: flet build windows
+            build_cmd: flet build windows --yes
           - target: macos
             os: macos-latest
-            build_cmd: flet build macos
+            build_cmd: flet build macos --yes
           - target: linux
             os: ubuntu-latest
-            build_cmd: flet build linux
+            build_cmd: flet build linux --yes
           - target: android
             os: ubuntu-latest
-            build_cmd: flet build apk
+            build_cmd: flet build apk --yes
 
     steps:
       - name: Check out repo
