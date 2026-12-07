@@ -2,27 +2,233 @@ import flet as ft
 
 from storage import *
 
-# def main(page: ft.Page):
-#     itemtype = ft.Dropdown(
-#         width=220,
-#         options=[
-#             ft.DropdownOption(key="book", text="Book")
-#         ]
-#     )
+def main(page: ft.Page):
+    page.title = "Shelfie"
+    page.scroll = ft.ScrollMode.AUTO
+    page.padding = 16
 
+    page.theme = ft.Theme(color_scheme_seed=ft.Colors.GREEN,
+                          surfaces=ft.ThemeSurfaces.TONAL)
+    page.dark_theme = ft.Theme(color_scheme_seed=ft.Colors.BLUE,
+                               surfaces=ft.ThemeSurfaces.TONAL)
 
-#     # page.floating_action_button = ft.FloatingActionButton(
-#     #     icon=ft.Icons.ADD, on_click=increment_click
-#     # )
-#     page.add(
-#         ft.SafeArea(
-#             expand=True,
-#             content=ft.Container(
-#                 content=itemtype,
-#                 alignment=ft.Alignment.CENTER
-#             )
-#         )
-#     )
+    def snack(msg: str):
+        page.show_dialog(ft.SnackBar(ft.Text(msg)))
+        page.update()
+
+    def show(title: str, *controls: ft.Control, back : bool = True):
+        page.clean()
+        header: list[ft.Control] = [ft.Text(title, size=42, weight=ft.FontWeight.BOLD)]
+        if back:
+            header.insert(0, ft.TextButton("< Back", on_click=lambda e: home()))
+        page.add(ft.Row(header), ft.Divider(), *controls)
+        page.update()
+
+    def results_view(data):
+        if data is None or data == [] or data == {}:
+            return ft.Text("No results.")
+        if not isinstance(data, (list, tuple)):
+            data = [data]
+        return ft.Column(
+            [
+                ft.Card(
+                    ft.Container(ft.Text(str(item), selectable=True), padding=12)
+                )
+                for item in data
+            ]
+        )
+
+    def run_safely(fn, out: ft.Column, *args, **kwargs):
+        out.controls = [ft.ProgressRing()]
+        page.update()
+        try:
+            out.controls = [results_view(fn(*args, **kwargs))]
+        except Exception as ex:
+            out.controls = [ft.Text(f"Error: {ex}", color=ft.Colors.ERROR)]
+        page.update()
+
+    def toggle_theme(e):
+        page.theme_mode = (
+            ft.ThemeMode.DARK if e.control.value else ft.ThemeMode.LIGHT
+        )
+        page.update()
+
+    def home(e=None):
+        def big_button(label, target):
+            return ft.FloatingActionButton(
+                label, on_click=lambda e: target(), width=300, height=60
+            )
+
+        show(
+            "Shelfie",
+            ft.Column(
+                [
+                    big_button("View items", view_page),
+                    big_button("Add item", add_page),
+                    big_button("Search online", lookup_page),
+                    ft.Switch(
+                        label="Dark mode",
+                        value=page.theme_mode == ft.ThemeMode.DARK,
+                        on_change=toggle_theme
+                    )
+                ],
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                spacing=16
+            ),
+            back=False
+        )
+
+    def view_page():
+        type_dd = ft.Dropdown(
+            label="Item type",
+            value="none",
+            options=[
+                ft.dropdown.Option(t)
+                for t in ("none", "book", "movie", "game", "music")
+            ]
+        )
+        id_field = ft.TextField(
+            label="Item ID (optional)", keyboard_type=ft.KeyboardType.NUMBER
+        )
+        limit_field = ft.TextField(
+            label="Max items", value="20", keyboard_type=ft.KeyboardType.NUMBER
+        )
+        out = ft.Column()
+
+        def do_search(e):
+            try:
+                limit = int(limit_field.value or 20)
+                item_id = int(id_field.value or 0)
+            except ValueError:
+                snack("ID and Limit must be numbers")
+                return
+
+            if item_id != 0:
+                run_safely(get_items, out, item_id=item_id, limit=limit)
+            elif type_dd.value == "none":
+                run_safely(get_items, out=out, limit=limit)
+            else:
+                run_safely(get_items, out, item_type=type_dd.value, limit=limit)
+
+        show(
+            "View items",
+            type_dd,
+            id_field,
+            limit_field,
+            ft.FloatingActionButton("Search", on_click=do_search),
+            out
+        )
+
+    def add_page():
+        type_dd = ft.Dropdown(
+            label="Item type",
+            value="Book",
+            options=[ft.dropdown.Option(t) for t in ("Book", "Movie", "Music", "Game")]
+        )
+        title = ft.TextField(label="Title")
+        creator = ft.TextField(label="Author")
+        extra = ft.TextField(label="ISBN (optional)")
+        out = ft.Column
+
+        labels = {
+            "Book": ("Author", "ISBN (optional)"),
+            "Movie": ("Director", "IMDb ID (optional)"),
+            "Music": ("Performing artist", "ISRC (optional)"),
+            "Game": ("Developer", "RAWG ID (optional)")
+        }
+
+        def on_type_change(e=None):
+            selected = type_dd.value
+            if selected in labels:
+                creator.label, extra.label = labels[type_dd.value] # type: ignore
+                page.update()
+
+        type_dd.on_select = on_type_change
+
+        def do_add(e):
+            if not title.value or not creator.value:
+                snack("Title and creator are required")
+                return
+            t, c, x = title.value.strip(), creator.value.strip(), (extra.value or "").strip()
+
+            if type_dd.value == "Book":
+                fn, kwargs = add_book, {"isbn": x}
+            elif type_dd.value == "Movie":
+                fn, kwargs = add_movie, {"imdbid": x}
+            elif type_dd.value == "Game":
+                fn, kwargs = add_game, {"rawg_id": x}
+            else:
+                fn, kwargs = add_music, {"isrc": x}
+
+            kwargs = {k: v for k, v in kwargs.items() if v}
+            try:
+                new_id = fn(title=t, creator=c, **kwargs) # type: ignore
+                out.controls = [ft.Text(f"Added! ID: {new_id}")]
+                title.value = creator.value = extra.value = ""
+            except Exception as ex:
+                out.controls = [ft.Text(f"Error: {ex}", color=ft.Colors.ERROR)]
+            page.update()
+
+        show(
+            "add item",
+            type_dd,
+            title,
+            creator,
+            extra,
+            ft.FloatingActionButton("Add", on_click=do_add)
+        )
+
+    def lookup_page():
+        type_dd = ft.Dropdown(
+            label="Item type",
+            value="Book",
+            options=[ft.dropdown.Option(t) for t in ("Book", "Movie", "Music",)]
+        )
+        method = ft.SegmentedButton(
+            selected=["title"],
+            segments=[
+                ft.Segment(value="title", label=ft.Text("Title")),
+                ft.Segment(value="isbn", label=ft.Text("ISBN"))
+            ]
+        )
+        query = ft.TextField(label="Search")
+        out = ft.Column()
+
+        def sync_ui(e=None):
+            is_book = type_dd.value == "Book"
+            method.visible = is_book
+            query.label = "ISBN" if is_book and "isbn" in method.selected else "Title"
+            page.update()
+
+        type_dd.on_select = sync_ui
+        method.on_change = sync_ui
+
+        def do_lookup(e):
+            q = (query.value or "").strip()
+            if not q:
+                snack("Enter something to search for")
+                return
+            if type_dd.value == "Book":
+                if "isbn" in method.selected:
+                    run_safely(search_by_isbn, out, q)
+                else:
+                    run_safely(search_by_book_title, out, q)
+            elif type_dd.value == "Movie":
+                run_safely(search_movie, out, q)
+            else:
+                out.controls = [ft.Text("Music lookup is still a work in progress.")]
+                page.update()
+
+        show(
+            "Search online",
+            type_dd,
+            method,
+            query,
+            ft.FloatingActionButton("Search", on_click=do_lookup),
+            out
+        )
+    home()
+    
 
 itemtypes = {"1": ("Book"), "2": ("Movie"), "3": ("Music")}
 
@@ -113,7 +319,7 @@ def lookup():
         #     print("{id}: {name}".format(id=song["id"], name=song["name"]))
 
 
-def main():
+def tuimain():
     while True:
         print("Modes:")
         print("1 - View items")
@@ -135,5 +341,5 @@ def main():
 
 initialize_database()
 if __name__ == "__main__":
-    # ft.run(main)
-    main()
+    ft.run(main)
+    # tuimain()

@@ -313,6 +313,90 @@ def add_book(
                 raise sqlite3.DatabaseError("Book insert did not return an item ID")
             return cursor.lastrowid
 
+def add_game(
+    title: str,
+    *,
+    creator: str | None = None,
+    year: int | None = None,
+    cover_url: str | None = None,
+    status: str = "owned",
+    rating: int | None = None,
+    notes: str | None = None,
+    rawg_id: str | None = None,
+    details: dict[str, object] | None = None,
+    database_path: str | Path = DATABASE_PATH,
+) -> int:
+    """Insert a game into ``item`` and return its generated ID.
+
+    All media types use the shared columns in ``item``. For another type,
+    follow this insert pattern with its ``media_type`` and put type-specific
+    fields in ``details`` (for example, ``{"pages": 320, "publisher":
+    "Example Press"}`` for a book or ``{"runtime_min": 112}`` for a movie).
+
+    The RAWD id is stored in ``external_id`` with ``external_source`` set to
+    ``"RAWD"``. ``details`` is serialized as JSON into the matching
+    column; pass an empty dictionary or omit it when there is no extra data.
+
+    Example:
+        book_id = add_book(
+            "Minecraft",
+            creator="Mojang,
+            year=2010,
+            rawg_id="USBZF1400010",
+            
+        )
+
+    Args:
+        title: Required game title (stored in ``item.title``).
+        creator: Developer (stored in the shared ``item.creator`` column).
+        year: Publication year.
+        cover_url: URL of the game cover.
+        status: One of ``owned``, ``wishlist``, ``in_progress``, or
+            ``completed``.
+        rating: Optional rating from 1 to 10.
+        notes: Optional free-form notes.
+        isrc: Optional RAWG ID, stored as the RAWD external identifier.
+        details: Optional JSON-serializable book-specific metadata.
+        database_path: SQLite database file to insert into.
+
+    Returns:
+        The new row's ``item.id``.
+
+    Raises:
+        sqlite3.Error: If the insert violates a database constraint or fails.
+        TypeError: If ``details`` contains values that cannot be serialized
+            as JSON.
+    """
+    details_json = json.dumps(details if details is not None else {})
+    external_source = "RAWG" if rawg_id is not None else None
+
+    with closing(connect_database(database_path)) as connection:
+        with connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO item (
+                    media_type, title, creator, year, cover_url, status,
+                    rating, notes, external_source, external_id, details
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "game",
+                    title,
+                    creator,
+                    year,
+                    cover_url,
+                    status,
+                    rating,
+                    notes,
+                    external_source,
+                    rawg_id,
+                    details_json,
+                ),
+            )
+            if cursor.lastrowid is None:
+                raise sqlite3.DatabaseError("Music insert did not return an item ID")
+            return cursor.lastrowid
 
 def get_items(
     item_type: str | None = None,
