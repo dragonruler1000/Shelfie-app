@@ -4,6 +4,10 @@ from pathlib import Path
 import sqlite3
 import httpx
 import json
+import musicbrainzngs
+
+with open(".apikeys.txt", "r") as f:
+    apikeys = [line.strip() for line in f]
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 DATABASE_PATH = PROJECT_ROOT / "shelfie.db"
@@ -51,6 +55,177 @@ def initialize_database(database_path: str | Path = DATABASE_PATH) -> None:
             except sqlite3.Error:
                 connection.rollback()
                 raise
+
+
+def add_movie(
+    title: str,
+    *,
+    creator: str | None = None,
+    year: int | None = None,
+    cover_url: str | None = None,
+    status: str = "owned",
+    rating: int | None = None,
+    notes: str | None = None,
+    imdbid: str | None = None,
+    details: dict[str, object] | None = None,
+    database_path: str | Path = DATABASE_PATH,
+) -> int:
+    """Insert a movie into ``item`` and return its generated ID.
+
+    All media types use the shared columns in ``item``. For another type,
+    follow this insert pattern with its ``media_type`` and put type-specific
+    fields in ``details`` (for example, ``{"pages": 320, "publisher":
+    "Example Press"}`` for a book or ``{"runtime_min": 112}`` for a movie).
+
+    The IMDb ID is stored in ``external_id`` with ``external_source`` set to
+    ``"OMDB"``. ``details`` is serialized as JSON into the matching
+    column; pass an empty dictionary or omit it when there is no extra data.
+
+    Example:
+        book_id = add_book(
+            "The Hobbit: An Unexpected Journey",
+            creator="Peter Jackson,
+            year=2012,
+            IMDb ID="tt0903624",
+            details={"runtime_min": 169},
+        )
+
+    Args:
+        title: Required movie title (stored in ``item.title``).
+        creator: Director (stored in the shared ``item.creator`` column).
+        year: Publication year.
+        cover_url: URL of the movie cover.
+        status: One of ``owned``, ``wishlist``, ``in_progress``, or
+            ``completed``.
+        rating: Optional rating from 1 to 10.
+        notes: Optional free-form notes.
+        imdbid: Optional IMDB ID, stored as the OMDb external identifier.
+        details: Optional JSON-serializable book-specific metadata.
+        database_path: SQLite database file to insert into.
+
+    Returns:
+        The new row's ``item.id``.
+
+    Raises:
+        sqlite3.Error: If the insert violates a database constraint or fails.
+        TypeError: If ``details`` contains values that cannot be serialized
+            as JSON.
+    """
+    details_json = json.dumps(details if details is not None else {})
+    external_source = "OMDb" if imdbid is not None else None
+
+    with closing(connect_database(database_path)) as connection:
+        with connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO item (
+                    media_type, title, creator, year, cover_url, status,
+                    rating, notes, external_source, external_id, details
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "movie",
+                    title,
+                    creator,
+                    year,
+                    cover_url,
+                    status,
+                    rating,
+                    notes,
+                    external_source,
+                    imdbid,
+                    details_json,
+                ),
+            )
+            if cursor.lastrowid is None:
+                raise sqlite3.DatabaseError("Movie insert did not return an item ID")
+            return cursor.lastrowid
+
+def add_music(
+    title: str,
+    *,
+    creator: str | None = None,
+    year: int | None = None,
+    cover_url: str | None = None,
+    status: str = "owned",
+    rating: int | None = None,
+    notes: str | None = None,
+    isrc: str | None = None,
+    details: dict[str, object] | None = None,
+    database_path: str | Path = DATABASE_PATH,
+) -> int:
+    """Insert music into ``item`` and return its generated ID.
+
+    All media types use the shared columns in ``item``. For another type,
+    follow this insert pattern with its ``media_type`` and put type-specific
+    fields in ``details`` (for example, ``{"pages": 320, "publisher":
+    "Example Press"}`` for a book or ``{"runtime_min": 112}`` for a movie).
+
+    The ISRC is stored in ``external_id`` with ``external_source`` set to
+    ``"musicbrainz"``. ``details`` is serialized as JSON into the matching
+    column; pass an empty dictionary or omit it when there is no extra data.
+
+    Example:
+        book_id = add_book(
+            "The Dance",
+            creator="Garth Brooks,
+            year=1989,
+            ISRC="USBZF1400010",
+            details={"Length": 3.41},
+        )
+
+    Args:
+        title: Required song title (stored in ``item.title``).
+        creator: Artist (stored in the shared ``item.creator`` column).
+        year: Publication year.
+        cover_url: URL of the movie cover.
+        status: One of ``owned``, ``wishlist``, ``in_progress``, or
+            ``completed``.
+        rating: Optional rating from 1 to 10.
+        notes: Optional free-form notes.
+        isrc: Optional ISRC, stored as the MusicBrainz external identifier.
+        details: Optional JSON-serializable book-specific metadata.
+        database_path: SQLite database file to insert into.
+
+    Returns:
+        The new row's ``item.id``.
+
+    Raises:
+        sqlite3.Error: If the insert violates a database constraint or fails.
+        TypeError: If ``details`` contains values that cannot be serialized
+            as JSON.
+    """
+    details_json = json.dumps(details if details is not None else {})
+    external_source = "MusicBrainz" if isrc is not None else None
+
+    with closing(connect_database(database_path)) as connection:
+        with connection:
+            cursor = connection.execute(
+                """
+                INSERT INTO item (
+                    media_type, title, creator, year, cover_url, status,
+                    rating, notes, external_source, external_id, details
+                )
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (
+                    "music",
+                    title,
+                    creator,
+                    year,
+                    cover_url,
+                    status,
+                    rating,
+                    notes,
+                    external_source,
+                    isrc,
+                    details_json,
+                ),
+            )
+            if cursor.lastrowid is None:
+                raise sqlite3.DatabaseError("Music insert did not return an item ID")
+            return cursor.lastrowid
 
 
 def add_book(
@@ -226,9 +401,11 @@ def search_by_isbn(isbn: str):
         httpx.HTTPStatusError: If the API returns an error status
     """
     # TODO: parse the responce to pull out the title and author
-    url = f"https://openlibrary.org/search.json?limit=100&isbn={isbn}"
-    headers = {"accept": "*/*"}
-    ol = httpx.get(url, headers=headers)
+    ol = httpx.get(
+        "https://openlibrary.org/search.json",
+        params={"limit": 100, "isbn": isbn},
+        headers={"accept": "*/*"},
+    )
     ol.raise_for_status()
     return ol.json()
 
@@ -245,12 +422,55 @@ def search_by_book_title(title: str):
     Raises:
         httpx.HTTPStatusError: If the API returns an error status
     """
-    ctitle = title.replace(" ", "%20")
-    url = f"https://openlibrary.org/search.json?limit=100&title={ctitle}"
-    headers = {"accept": "*/*"}
-    ol = httpx.get(url, headers=headers)
-    ol.raise_for_status
-    return ol.json
+    ol = httpx.get(
+        "https://openlibrary.org/search.json",
+        params={"limit": 100, "title": title},
+        headers={"accept": "*/*"},
+    )
+    ol.raise_for_status()
+    return ol.json()
+
+
+def search_movie(title: str):
+    """Search OMDb for a Movie by title
+
+    Args:
+        title: The title of the Movie to look up.
+
+    Returns:
+    The full JSON responce from the OMDb API
+
+    Raises:
+        httpx.HTTPStatusError: If the API returns an error status
+    """
+    apikey = apikeys[1]
+    omdb = httpx.get("https://www.omdbapi.com/", params={"apikey": apikey, "t": title})
+    omdb.raise_for_status()
+    return omdb.json()
+
+
+def search_music(title: str):
+    """Search MusicBrainz for Music by title
+
+    Args:
+        title: The title of the Movie to look up.
+
+    Returns:
+        The full JSON responce from the MusicBrainz API
+
+    Raises:
+        httpx.HTTPStatusError: If the API returns an error status
+    """
+    musicbrainzngs.set_useragent("Shelfie-app", "0.1.0")
+    results = musicbrainzngs.search_works(title)
+    return results
+
+
+# TODO find and add apis for movie, music and game data
+# Ideas for apis:
+# Movies - omdb https://www.omdbapi.com
+# Music - musicbrainz https://musicbrainz.org/doc/MusicBrainz_API
+# Games -
 
 
 # isbn = input("What ISBN do you want to lookup: ")

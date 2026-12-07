@@ -1,5 +1,5 @@
 [project]
-name = "shelfie"
+name = "shelfie-app"
 version = "0.1.0"
 description = "Build collections of games, music, movies, and books."
 readme = "README.md"
@@ -11,6 +11,7 @@ authors = [
 dependencies = [
     "flet>=1.1.4",
     "httpx", # API calls (Open Library, TMDB, MusicBrainz, IGDB/RAWG). Swap for requests if you prefer
+    "musicbrainzngs",
 ]
 
 [project.optional-dependencies]

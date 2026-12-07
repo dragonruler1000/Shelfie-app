@@ -24,7 +24,7 @@ from storage import *
 #         )
 #     )
 
-itemtypes = {"1": ("Book")}
+itemtypes = {"1": ("Book"), "2": ("Movie"), "3": ("Music")}
 
 
 def search():
@@ -37,13 +37,12 @@ def search():
     if id != 0:
         items = get_items(item_id=id, limit=limit)
         print(items)
-    if type == "none":
+    elif type == "none":
         items = get_items(limit=limit)
         print(items)
-    if type == "book" or type == "movie" or type == "music" or type == "game":
+    elif type == "book" or type == "movie" or type == "music" or type == "game":
         items = get_items(item_type=type, limit=limit)
         print(items)
-
 
 def add():
     print("Advalible item types:")
@@ -57,15 +56,34 @@ def add():
         if bisbn == "y" or bisbn == "Y":
             isbn = input("what is the ISBN of the book: ")
             id = add_book(title=title, creator=author, isbn=isbn)
-        elif bisbn == "n" or "N":
+            print(id)
+        elif bisbn == "n" or bisbn == "N":
             id = add_book(title, creator=author)
             print(id)
         else:
             print("invalid option")
-    # elif info == "n" or info == "N":
-    #     isbn = input("What is the ISBN of the book: ")
-    #     json = search_by_isbn(isbn)
-    #     print(json)
+    elif type == 2:
+        title = input("Title of the movie: ")
+        director = input("Who directed the movie: ")
+        idq = input("Do you want to to include the IMDb ID (y/N): ") or "N"
+        if idq == "y" or idq == "Y":
+            mid = input("What is the IMDb ID: ")
+            print(add_movie(title=title, creator=director, imdbid=mid))
+        elif idq == "n" or idq == "N":
+            print(add_movie(title=title, creator=director))
+        else:
+            print("invalid option")
+    elif type == 3:
+        title = input ("Song Title: ")
+        artist = input ("Performing artist: ")
+        isrcq = input("Do you want to include the ISRC (y/N): ") or "N"
+        if isrcq == "y" or isrcq == "Y":
+            isrc = input("ISRC of the song: ")
+            print(add_music(title=title, creator=artist, isrc=isrcq))
+        elif isrcq == "n" or isrcq == "N":
+            print(add_music(title=title, creator=artist))
+        else:
+            print("invalid option")
     else:
         print("invalid option")
 
@@ -83,6 +101,16 @@ def lookup():
         if method == "T":
             title = input("What is the title of the book: ")
             print(search_by_book_title(title))
+    elif type == 2:
+        title = input("What is the title of the movie: ")
+        movie = search_movie(title)
+        print(movie)
+    elif type == 3:
+        print("this is still a work in progress")
+        # title = input("What is the title of the song: ")
+        # result = search_music(title)
+        # for song in result["song-list"]:
+        #     print("{id}: {name}".format(id=song["id"], name=song["name"]))
 
 
 def main():
